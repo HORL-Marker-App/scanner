@@ -375,7 +375,7 @@
     function stopSR() { var r = rec; rec = null; srOn = false; if (r) { r.onend = null; try { r.stop(); } catch (e) {} } }
     function renderTx() {
       var box = $('txBox');
-      if (!C.transcribe) { box.className = 'tx off'; box.textContent = 'Transkript aus (Einstellungen der App)'; return; }
+      if (!C.transcribe) { box.className = 'tx off'; box.style.visibility = 'hidden'; box.textContent = ''; return; }
       if (!SR) {      // iPhone: im App-Symbol vom Home-Bildschirm gibt Apple keine Spracherkennung frei, in Safari schon
         box.className = 'tx off';
         box.innerHTML = q.get('cfg') && !R.marks.length && !/CriOS|FxiOS/.test(navigator.userAgent) && /iPhone|iPad/.test(navigator.userAgent)
