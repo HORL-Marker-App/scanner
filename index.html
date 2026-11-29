@@ -430,13 +430,24 @@
       return out;
     }
     // Bereich (gedrückt gehalten): nur, was in diesem Zeitraum gesagt wurde. Einzelner Moment: der ganze Satz drumherum.
+    var pointQuote = function (tr, m, d0) {
+      var md = m.date || d0, list = tr.filter(function (t) { return (t.date || d0) === md && t.a <= m.b + 1; })
+        .sort(function (x, y) { return x.b - y.b; });
+      var out = [], i = list.length - 1;
+      while (i >= 0 && list[i].b > m.b + 1) i--;
+      for (; i >= 0; i--) {
+        var t = list[i], next = out[0];
+        if (m.b - t.a > 8) break;                                   // höchstens ca. 8 Sekunden zurück
+        if (next && next.a - t.b > 0.9) break;                      // Sprechpause = Satzanfang
+        if (!next && m.b - t.b > 3) break;                          // zuletzt länger nichts gesagt
+        out.unshift(t);
+      }
+      return out;
+    };
     function quoteParts(m, tr, d0) {
       var md = m.date || d0, point = (m.b - m.a) < 0.5;
       var hit = tr.filter(function (t) { return (t.date || d0) === md && t.b >= m.a - (point ? 1 : 0.1) && t.a <= m.b + (point ? 1 : 0.1); });
-      if (point) {
-        var us = {}; hit.forEach(function (t) { if (t.u) us[t.u] = 1; });
-        hit = tr.filter(function (t) { return (t.date || d0) === md && (us[t.u] || hit.indexOf(t) > -1); });
-      }
+      if (point) hit = pointQuote(tr, m, d0);
       return hit.map(function (t) { return t.text; });
     }
     function refresh(now) { R.marks.forEach(function (m) { if (!m.quoteEdited && now - m.b < 20) m.quote = quoteFor(m); }); save(); }
