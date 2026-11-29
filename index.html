@@ -50,7 +50,8 @@
   .last{font-size:13px;color:#bbb;text-align:center;margin-top:8px;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* Fenster */
   .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-  .sheetbox{background:#fff;color:#111;width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+  .sheetbox{background:#fff;color:#111;width:100%;max-width:640px;max-height:88vh;max-height:85dvh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+  .sheetbox .btns{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:#fff;margin:12px -14px calc(-16px - env(safe-area-inset-bottom));padding:10px 14px calc(16px + env(safe-area-inset-bottom));border-top:1px solid #eee}
   .sheetbox h3{margin:0 0 8px;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
   .sheetbox .muted{color:var(--muted)}
   .mrow{display:flex;gap:10px;padding:10px 0;border-top:1px solid #eee;align-items:flex-start}
@@ -347,7 +348,17 @@
 
     // ---- Live-Transkript
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var rec = null, srOn = false, interim = '', uttStart = null, txNote = '', needTap = false;
+    var rec = null, srOn = false, interim = '', uttStart = null, txNote = '', needTap = false, snapsOf = {}, SR_LAG = 0.6;
+    // Satz in kleine Stücke mit eigener Zeit zerlegen (u = Satz-Nummer, damit Einzel-Marker den ganzen Satz bekommen)
+    function pushPieces(text, snaps, end) {
+      var words = text.split(/\s+/), u = uid(), day = dayOf(nowMs()), piece = null;
+      words.forEach(function (w, k) {
+        var j = 1; while (j < snaps.length && snaps[j].n <= k) j++;
+        var t = j < snaps.length ? snaps[j].t : end, t0 = Math.max(j - 1 >= 0 ? snaps[j - 1].t : t - 0.5, t - 0.5);
+        if (!piece || piece.b !== +t.toFixed(2)) { piece = { date: day, a: +Math.min(t0, t).toFixed(2), b: +t.toFixed(2), text: w, u: u }; R.transcript.push(piece); }
+        else piece.text += ' ' + w;
+      });
+    }
     $('txBox').addEventListener('click', function () {
       if (needTap) { needTap = false; txNote = ''; srOn = false; startSR(); return; }
       if (!SR && C.transcribe && q.get('cfg') && !R.marks.length) {     // Übergabe an Safari (iOS 17+): dieser leere Dreh wird hier verworfen
@@ -358,12 +369,17 @@
       if (!C.transcribe || !SR || srOn || R.endedAt) { renderTx(); return; }
       try {
         rec = new SR(); rec.lang = C.lang || 'de-DE'; rec.continuous = true; rec.interimResults = true;
+        // Zeitstempel pro Wort: Die Spracherkennung liefert einen ganzen Satz erst am Ende. Wir merken uns deshalb bei
+        // jedem Zwischenstand, wie viele Wörter schon erkannt waren, und geben jedem Wort die Zeit, zu der es zuerst
+        // auftauchte (minus Erkennungs-Verzögerung). So landet z. B. ein Lacher genau beim Marker, in dem er passierte.
         rec.onresult = function (e) {
-          var now = secOfDay(nowMs()), live = '';
+          var now = secOfDay(nowMs()) - SR_LAG, live = '';
           for (var i = e.resultIndex; i < e.results.length; i++) {
             var r = e.results[i], text = r[0].transcript.trim(); if (!text) continue;
-            if (uttStart === null) uttStart = now - 1.5;
-            if (r.isFinal) { R.transcript.push({ date: dayOf(nowMs()), a: +uttStart.toFixed(2), b: +now.toFixed(2), text: text }); uttStart = null; refresh(now); }
+            var snaps = snapsOf[i] || (snapsOf[i] = [{ t: now - 1, n: 0 }]);
+            var n = text.split(/\s+/).length;
+            if (n > snaps[snaps.length - 1].n) snaps.push({ t: now, n: n });
+            if (r.isFinal) { pushPieces(text, snaps, now); delete snapsOf[i]; refresh(now); }
             else live += (live ? ' ' : '') + text;
           }
           interim = live; txNote = ''; renderTx();
@@ -396,16 +412,32 @@
         return;
       }
       box.className = 'tx';
-      var lines = R.transcript.slice(-8);
+      var lines = sentences().slice(-8);
       box.innerHTML = lines.map(function (t, k) { return '<div' + (k < lines.length - 1 || interim ? ' class="old"' : '') + '>' + esc(t.text) + '</div>'; }).join('') +
         (interim ? '<div><i>' + esc(interim) + '</i></div>' : '') + (!lines.length && !interim ? '<div><i>Hört zu …</i></div>' : '') +
         (txNote ? '<div style="color:#ffb74d;font-size:14px">' + esc(txNote) + '</div>' : '');
     }
     function quoteFor(m) {
-      var md = m.date || R.date;
-      var parts = R.transcript.filter(function (t) { return t.date === md && t.b >= m.a - 0.5 && t.a <= m.b + 0.5; }).map(function (t) { return t.text; });
+      var parts = quoteParts(m, R.transcript, R.date);
       if (!parts.length && interim && Math.abs(secOfDay(nowMs()) - m.b) < 3) parts.push(interim);
       var s = parts.join(' '); return s.length > 400 ? '… ' + s.slice(-400) : s;
+    }
+    function sentences() {            // Stücke wieder zu Sätzen zusammensetzen (für Anzeige und Zählung)
+      var out = [], last = null;
+      R.transcript.forEach(function (t) {
+        if (last && t.u && t.u === last.u) last.text += ' ' + t.text; else { last = { u: t.u, text: t.text }; out.push(last); }
+      });
+      return out;
+    }
+    // Bereich (gedrückt gehalten): nur, was in diesem Zeitraum gesagt wurde. Einzelner Moment: der ganze Satz drumherum.
+    function quoteParts(m, tr, d0) {
+      var md = m.date || d0, point = (m.b - m.a) < 0.5;
+      var hit = tr.filter(function (t) { return (t.date || d0) === md && t.b >= m.a - (point ? 1 : 0.1) && t.a <= m.b + (point ? 1 : 0.1); });
+      if (point) {
+        var us = {}; hit.forEach(function (t) { if (t.u) us[t.u] = 1; });
+        hit = tr.filter(function (t) { return (t.date || d0) === md && (us[t.u] || hit.indexOf(t) > -1); });
+      }
+      return hit.map(function (t) { return t.text; });
     }
     function refresh(now) { R.marks.forEach(function (m) { if (!m.quoteEdited && now - m.b < 20) m.quote = quoteFor(m); }); save(); }
 
@@ -471,7 +503,7 @@
       var rows = Object.keys(cnt).map(function (k) { var p = k.split('|');
         return '<div class="srow"><span class="chip" style="height:22px;flex:0 0 22px;background:' + (COLORS[p[1]] || '#3d7eff') + '"></span><span style="flex:1">' + esc(p[0]) + '</span><b>' + cnt[k] + '</b></div>'; }).join('');
       openSheet('<h3>Dreh beenden?</h3><div class="sumhead"><b>' + esc(C.project && C.project !== C.title ? C.project + ' · ' + C.title : C.title) + '</b>' +
-        '<span class="muted">' + $('dur').textContent + ' · ' + R.marks.length + ' Marker' + (C.transcribe ? ' · ' + R.transcript.length + ' Sätze im Transkript' : '') + '</span></div>' +
+        '<span class="muted">' + $('dur').textContent + ' · ' + R.marks.length + ' Marker' + (C.transcribe ? ' · ' + sentences().length + ' Sätze im Transkript' : '') + '</span></div>' +
         (rows || '<p class="muted">Noch keine Marker gesetzt.</p>') +
         '<p class="muted" style="margin-top:12px">Wird in Google Drive gespeichert. Später in der App unter »Ansehen« fortsetzbar.</p>' +
         '<div class="btns"><button class="btn sec" data-close="1">Fortsetzen</button><button class="btn" id="endOk">Beenden &amp; speichern</button></div>');
