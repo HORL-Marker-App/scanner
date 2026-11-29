@@ -262,28 +262,6 @@
     var R = null;                         // { cfg, startedAt, startSec, marks, transcript, endedAt, sentAt }
     var cfg = null;
     try { if (q.get('cfg')) cfg = JSON.parse(decodeURIComponent(escape(atob(q.get('cfg').replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { cfg = null; }
-    var old = ls(LS_REC);
-    if (mode === 'resend') {
-      var last = ls('horlMarker.lastSent');
-      if (!last) { msg('<b>Kein Dreh zum Senden gefunden.</b>'); return; }
-      R = last; R.sentAt = null; return showSend('Dreh erneut in Google Drive speichern?');
-    }
-    if (old && old.sentAt && (!cfg || old.cfg.key === cfg.key)) {     // gesendet, aber evtl. nie in der App angekommen
-      R = old; R.sentAt = null;
-      return showSend('Dieser Dreh wurde schon gesendet. Fehlt er in der App, hier nochmal speichern – doppelt gespeichert wird nichts.');
-    }
-    if (old && !old.sentAt && (!cfg || old.cfg.key !== cfg.key)) {   // ungesendeter Dreh liegt noch auf dem Handy
-      if (old.endedAt) { R = old; return showSend('Ein beendeter Dreh wurde noch nicht gespeichert. Jetzt senden?'); }
-      if (!cfg) { R = old; return startRec(); }
-      openSheet('<h3>Nicht beendeter Dreh</h3><p>»' + esc(old.cfg.title) + '« mit ' + old.marks.length + ' Markern ist noch offen.</p>' +
-        '<div class="btns"><button class="btn sec" id="oNew">Verwerfen, neuen starten</button><button class="btn" id="oGo">Weiter aufnehmen</button></div>');
-      $('oGo').addEventListener('click', function () { closeSheet(); R = old; startRec(); });
-      $('oNew').addEventListener('click', function () { closeSheet(); fresh(); });
-      return;
-    }
-    if (old && cfg && old.cfg.key === cfg.key && !old.sentAt) { R = old; return old.endedAt ? showSend('Dreh beendet, aber noch nicht gespeichert.') : startRec(); }
-    if (!cfg) { msg('<b>Kein Dreh geöffnet.</b><span class="muted">Bitte in der Marker-App einen Dreh starten.</span>'); return; }
-    fresh();
     function fresh() {
       R = { cfg: cfg, startedAt: new Date().toISOString(), startSec: secOfDay(nowMs()), date: dayOf(nowMs()), marks: [], transcript: [], endedAt: null, sentAt: null };
       ls(LS_REC, R); startRec();
@@ -358,7 +336,12 @@
     // ---- Live-Transkript
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     var rec = null, srOn = false, interim = '', uttStart = null, txNote = '', needTap = false;
-    $('txBox').addEventListener('click', function () { if (needTap) { needTap = false; txNote = ''; srOn = false; startSR(); } });
+    $('txBox').addEventListener('click', function () {
+      if (needTap) { needTap = false; txNote = ''; srOn = false; startSR(); return; }
+      if (!SR && C.transcribe && q.get('cfg') && !R.marks.length) {     // Übergabe an Safari (iOS 17+): dieser leere Dreh wird hier verworfen
+        ls(LS_REC, null); location.href = 'x-safari-' + location.href;
+      }
+    });
     function startSR() {
       if (!C.transcribe || !SR || srOn || R.endedAt) { renderTx(); return; }
       try {
@@ -392,7 +375,14 @@
     function stopSR() { var r = rec; rec = null; srOn = false; if (r) { r.onend = null; try { r.stop(); } catch (e) {} } }
     function renderTx() {
       var box = $('txBox');
-      if (!C.transcribe || !SR) { box.className = 'tx off'; box.textContent = !C.transcribe ? 'Transkript aus (Einstellungen der App)' : 'Live-Transkript ist in diesem Browser nicht verfügbar'; return; }
+      if (!C.transcribe) { box.className = 'tx off'; box.textContent = 'Transkript aus (Einstellungen der App)'; return; }
+      if (!SR) {      // iPhone: im App-Symbol vom Home-Bildschirm gibt Apple keine Spracherkennung frei, in Safari schon
+        box.className = 'tx off';
+        box.innerHTML = q.get('cfg') && !R.marks.length && !/CriOS|FxiOS/.test(navigator.userAgent) && /iPhone|iPad/.test(navigator.userAgent)
+          ? 'Live-Transkript geht im App-Symbol nicht.<br><b style="color:#fff">Hier antippen: Dreh in Safari öffnen – dort mit Transkript.</b>'
+          : 'Live-Transkript ist in diesem Browser nicht verfügbar. Marker funktionieren normal.';
+        return;
+      }
       box.className = 'tx';
       var lines = R.transcript.slice(-8);
       box.innerHTML = lines.map(function (t, k) { return '<div' + (k < lines.length - 1 || interim ? ' class="old"' : '') + '>' + esc(t.text) + '</div>'; }).join('') +
@@ -502,6 +492,32 @@
         marks: R.marks, transcript: R.transcript } });
       $('sendForm').action = ret; $('sendForm').submit();
     }
+    // erst jetzt starten, wenn alle Knöpfe und Funktionen eingerichtet sind
+    function boot() {
+      var old = ls(LS_REC);
+      if (mode === 'resend') {
+        var last = ls('horlMarker.lastSent');
+        if (!last) { msg('<b>Kein Dreh zum Senden gefunden.</b>'); return; }
+        R = last; R.sentAt = null; return showSend('Dreh erneut in Google Drive speichern?');
+      }
+      if (old && old.sentAt && (!cfg || old.cfg.key === cfg.key)) {     // gesendet, aber evtl. nie in der App angekommen
+        R = old; R.sentAt = null;
+        return showSend('Dieser Dreh wurde schon gesendet. Fehlt er in der App, hier nochmal speichern – doppelt gespeichert wird nichts.');
+      }
+      if (old && !old.sentAt && (!cfg || old.cfg.key !== cfg.key)) {   // ungesendeter Dreh liegt noch auf dem Handy
+        if (old.endedAt) { R = old; return showSend('Ein beendeter Dreh wurde noch nicht gespeichert. Jetzt senden?'); }
+        if (!cfg) { R = old; return startRec(); }
+        openSheet('<h3>Nicht beendeter Dreh</h3><p>»' + esc(old.cfg.title) + '« mit ' + old.marks.length + ' Markern ist noch offen.</p>' +
+          '<div class="btns"><button class="btn sec" id="oNew">Verwerfen, neuen starten</button><button class="btn" id="oGo">Weiter aufnehmen</button></div>');
+        $('oGo').addEventListener('click', function () { closeSheet(); R = old; startRec(); });
+        $('oNew').addEventListener('click', function () { closeSheet(); fresh(); });
+        return;
+      }
+      if (old && cfg && old.cfg.key === cfg.key && !old.sentAt) { R = old; return old.endedAt ? showSend('Dreh beendet, aber noch nicht gespeichert.') : startRec(); }
+      if (!cfg) { msg('<b>Kein Dreh geöffnet.</b><span class="muted">Bitte in der Marker-App einen Dreh starten.</span>'); return; }
+      fresh();
+    }
+    boot();
   }
 })();
 </script>
