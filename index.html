@@ -148,7 +148,7 @@
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet') || e.target.closest('[data-close]')) closeSheet(); });
 
   var mode = q.get('mode') || (q.get('cfg') ? 'rec' : 'scan');
-  if (mode === 'rec' || mode === 'resend') initRec(); else initScan();
+  if (mode === 'rec' || mode === 'resend' || mode === 'open') initRec(); else initScan();
 
   // ================================================================ Timecode-Scanner
   function initScan() {
@@ -268,8 +268,9 @@
       if (!last) { msg('<b>Kein Dreh zum Senden gefunden.</b>'); return; }
       R = last; R.sentAt = null; return showSend('Dreh erneut in Google Drive speichern?');
     }
-    if (old && cfg && old.cfg.key === cfg.key && old.sentAt && old.startedAt) {
-      msg('<b>Dieser Dreh ist schon gespeichert.</b><a class="btn sec" href="' + esc(okRet(cfg.ret)) + '">Zur App</a>'); return;
+    if (old && old.sentAt && (!cfg || old.cfg.key === cfg.key)) {     // gesendet, aber evtl. nie in der App angekommen
+      R = old; R.sentAt = null;
+      return showSend('Dieser Dreh wurde schon gesendet. Fehlt er in der App, hier nochmal speichern – doppelt gespeichert wird nichts.');
     }
     if (old && !old.sentAt && (!cfg || old.cfg.key !== cfg.key)) {   // ungesendeter Dreh liegt noch auf dem Handy
       if (old.endedAt) { R = old; return showSend('Ein beendeter Dreh wurde noch nicht gespeichert. Jetzt senden?'); }
@@ -356,7 +357,8 @@
 
     // ---- Live-Transkript
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var rec = null, srOn = false, interim = '', uttStart = null, txNote = '';
+    var rec = null, srOn = false, interim = '', uttStart = null, txNote = '', needTap = false;
+    $('txBox').addEventListener('click', function () { if (needTap) { needTap = false; txNote = ''; srOn = false; startSR(); } });
     function startSR() {
       if (!C.transcribe || !SR || srOn || R.endedAt) { renderTx(); return; }
       try {
@@ -372,7 +374,7 @@
           interim = live; txNote = ''; renderTx();
         };
         rec.onerror = function (e) {
-          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { C.transcribe = false; txNote = ''; toast('Mikrofon nicht erlaubt – Transkript aus', true); }
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { needTap = true; txNote = 'Hier antippen, um das Transkript zu starten (Mikrofon erlauben). Marker funktionieren auch so.'; }
           else if (e.error === 'network') txNote = 'Transkript pausiert – kein Netz. Marker funktionieren weiter.';
           else if (e.error === 'audio-capture') txNote = 'Kein Mikrofon gefunden – Transkript pausiert.';
           renderTx();
@@ -381,7 +383,7 @@
           srOn = false;
           if (interim && uttStart !== null) { var now = secOfDay(nowMs()); R.transcript.push({ date: dayOf(nowMs()), a: +uttStart.toFixed(2), b: +now.toFixed(2), text: interim }); refresh(now); }
           interim = ''; uttStart = null;
-          if (C.transcribe && !R.endedAt && !document.hidden) setTimeout(startSR, 250);
+          if (C.transcribe && !needTap && !R.endedAt && !document.hidden) setTimeout(startSR, 250);
         };
         rec.start(); srOn = true;
       } catch (e) { srOn = false; }
