@@ -390,7 +390,7 @@
     function stopSR() { var r = rec; rec = null; srOn = false; if (r) { r.onend = null; try { r.stop(); } catch (e) {} } }
     function renderTx() {
       var box = $('txBox');
-      if (!C.transcribe || !SR) { box.className = 'tx off'; box.textContent = SR ? 'Transkript aus' : 'Live-Transkript ist in diesem Browser nicht verfügbar'; return; }
+      if (!C.transcribe || !SR) { box.className = 'tx off'; box.textContent = !C.transcribe ? 'Transkript aus (Einstellungen der App)' : 'Live-Transkript ist in diesem Browser nicht verfügbar'; return; }
       box.className = 'tx';
       var lines = R.transcript.slice(-8);
       box.innerHTML = lines.map(function (t, k) { return '<div' + (k < lines.length - 1 || interim ? ' class="old"' : '') + '>' + esc(t.text) + '</div>'; }).join('') +
