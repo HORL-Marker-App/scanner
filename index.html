@@ -39,7 +39,7 @@
   .tx.off{justify-content:center;text-align:center;color:#666;font-size:13px}
   .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .grid.many{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.many .mk{font-size:15px}
-  .mk{border:0;border-radius:14px;aspect-ratio:1/1;padding:0;font-size:22px;font-weight:600;color:#000;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;overflow:hidden;transition:transform .08s}
+  .mk{border:0;border-radius:14px;aspect-ratio:1/1;padding:0;font-size:22px;font-weight:600;color:#000;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative;overflow:hidden;transition:transform .08s}
   .mk.dark{color:#fff}.mk:active{transform:scale(.97)}.mk.hold{box-shadow:inset 0 0 0 5px #fff}
   .mk .hl{position:absolute;left:0;right:0;bottom:12px;font-size:12px;font-weight:500;opacity:.8}
   .mk.flash:after{content:'';position:absolute;inset:0;background:#fff;animation:fl .35s forwards}
@@ -295,25 +295,37 @@
       g.querySelectorAll('.mk').forEach(bind);
     }
     function bind(el) {
+      // iPhone: Touch-Ereignisse kommen sofort beim Berühren (Pointer-Ereignisse kommen auf Buttons teils erst beim Loslassen,
+      // dann wurde aus Gedrückthalten fälschlich ein kurzes Antippen mit -10 s)
       var down = null, timer = null;
-      el.addEventListener('pointerdown', function (e) {
-        e.preventDefault(); if (down) return;
+      function start(e) {
+        if (e.cancelable) e.preventDefault();
+        if (down) return;
         down = { sec: secOfDay(nowMs()), t: Date.now() };
         timer = setTimeout(function () { el.classList.add('hold'); el.querySelector('.hl').textContent = 'Bereich läuft … loslassen'; }, HOLD_MS);
-      });
-      function fin(cancel) {
+      }
+      function fin(e, cancel) {
+        if (e && e.cancelable) e.preventDefault();
         if (!down) return; clearTimeout(timer);
         var held = Date.now() - down.t, end = secOfDay(nowMs()), btn = C.buttons[+el.getAttribute('data-i')];
         el.classList.remove('hold'); el.querySelector('.hl').textContent = '';
         if (!cancel || held >= HOLD_MS) {
-          if (held >= HOLD_MS) addMark(btn, down.sec, end, 'bereich'); else addMark(btn, end - C.lookback, end, 'tipp');
+          if (held >= HOLD_MS) addMark(btn, down.sec, end, 'bereich');      // gedrückt gehalten: genau von Drücken bis Loslassen
+          else addMark(btn, end - C.lookback, end, 'tipp');                   // kurz angetippt: die letzten x Sekunden
           el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
           try { if (navigator.vibrate) navigator.vibrate(25); } catch (x) {}
         }
         down = null;
       }
-      el.addEventListener('pointerup', function () { fin(false); });
-      el.addEventListener('pointercancel', function () { fin(true); });
+      if ('ontouchstart' in window) {
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('touchend', function (e) { fin(e, false); }, { passive: false });
+        el.addEventListener('touchcancel', function (e) { fin(e, true); }, { passive: false });
+      } else {
+        el.addEventListener('pointerdown', start);
+        el.addEventListener('pointerup', function (e) { fin(e, false); });
+        el.addEventListener('pointercancel', function (e) { fin(e, true); });
+      }
       el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     }
     function addMark(btn, a, b, kind) {
