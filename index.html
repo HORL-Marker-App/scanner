@@ -2,145 +2,505 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="robots" content="noindex">
-<title>HORL – Marker · Timecode-Scanner</title>
+<title>HORL – Marker</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
+  :root{--muted:#777}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:'Jost',sans-serif;overflow:hidden}
-  video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:'Jost',sans-serif;font-size:15px}
+  button,textarea{font-family:inherit}
+  .hidden{display:none!important}
+  .muted{color:#bbb;font-size:14px}
+  .tc{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.02em}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:#000;color:#fff;font-weight:500;font-size:16px;padding:12px 16px;text-decoration:none}
+  .btn.sec{background:#fff;color:#000;border:1px solid #cfcfcf}
+  .btn.red{background:#c5221f}
+  /* Scanner */
+  #scan video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
   .sbox{position:fixed;left:5%;right:5%;top:20%;aspect-ratio:3/2;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
   .sbox.ok{border-color:#3cb44b}.sbox.bad{border-color:#e5383b}
-  .top{position:fixed;left:0;right:0;top:max(16px,env(safe-area-inset-top));padding:0 16px;text-align:center;font-size:15px;font-weight:500}
-  .read{position:fixed;left:0;right:0;top:calc(20% + 64vw);text-align:center;padding:0 16px}
-  .tc{font-variant-numeric:tabular-nums;font-weight:600;font-size:34px}
-  .muted{color:#bbb;font-size:14px}
-  .bot{position:fixed;left:16px;right:16px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:8px}
-  .btn{flex:1;border:0;border-radius:10px;background:#fff;color:#000;font-family:inherit;font-weight:500;font-size:17px;padding:14px 16px}
-  .btn.sec{background:transparent;color:#fff;border:1px solid #777}
-  .hidden{display:none!important}
+  .stop{position:fixed;left:0;right:0;top:max(16px,env(safe-area-inset-top));padding:0 16px;text-align:center;font-weight:500}
+  .sread{position:fixed;left:0;right:0;top:calc(20% + 64vw);text-align:center;padding:0 16px}
+  .sread .tc{font-size:34px}
+  .sbot{position:fixed;left:16px;right:16px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:8px}
+  .sbot button{flex:1;border-radius:10px;font-size:17px;padding:14px;border:1px solid #777;background:transparent;color:#fff;font-weight:500}
+  .sbot .go{background:#fff;color:#000;border-color:#fff}
+  /* Aufnahme */
+  #rec{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+  .rtop{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#bbb;gap:8px}
+  .rtop b{color:#fff;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5383b;margin-right:6px;animation:bl 1.2s infinite}
+  @keyframes bl{50%{opacity:.25}}
+  .tcbig{font-size:52px;text-align:center;margin:6px 0 2px}
+  .tcsub{text-align:center;font-size:12px;color:#888}
+  .tx{background:#111;border-radius:12px;padding:10px 12px;margin:10px 0;flex:1;min-height:120px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;font-size:18px;line-height:1.4;color:#ddd}
+  .tx .old{color:#888}.tx i{color:#777;font-style:normal}
+  .tx.off{justify-content:center;text-align:center;color:#666;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .grid.many{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.many .mk{font-size:15px}
+  .mk{border:0;border-radius:14px;aspect-ratio:1/1;padding:0;font-size:22px;font-weight:600;color:#000;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;overflow:hidden;transition:transform .08s}
+  .mk.dark{color:#fff}.mk:active{transform:scale(.97)}.mk.hold{box-shadow:inset 0 0 0 5px #fff}
+  .mk .hl{position:absolute;left:0;right:0;bottom:12px;font-size:12px;font-weight:500;opacity:.8}
+  .mk.flash:after{content:'';position:absolute;inset:0;background:#fff;animation:fl .35s forwards}
+  @keyframes fl{from{opacity:.85}to{opacity:0}}
+  .rbot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+  .rbot button{border:1px solid #444;background:#111;color:#fff;border-radius:12px;padding:12px 0;font-size:15px;font-weight:500}
+  .rbot .end{background:#fff;color:#000;border-color:#fff}
+  .last{font-size:13px;color:#bbb;text-align:center;margin-top:8px;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* Fenster */
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+  .sheetbox{background:#fff;color:#111;width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+  .sheetbox h3{margin:0 0 8px;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+  .sheetbox .muted{color:var(--muted)}
+  .mrow{display:flex;gap:10px;padding:10px 0;border-top:1px solid #eee;align-items:flex-start}
+  .mrow:first-of-type{border-top:0}
+  .chip{flex:0 0 12px;height:38px;border-radius:4px}
+  .m1{font-size:13px;color:var(--muted)}.m2{font-weight:600}
+  .q{font-size:14px;color:#333;margin-top:2px}.n{font-size:14px;margin-top:2px;font-style:italic}
+  .mbtns{display:flex;flex-direction:column;gap:6px;margin-left:auto}
+  .mrow .ed{border:1px solid #cfcfcf;background:#fff;border-radius:8px;padding:6px 10px;font-size:13px;color:#111}
+  .mrow .del{border:1px solid #f1c4c1;background:#fff;color:#b3261e;border-radius:8px;padding:6px 10px;font-size:13px}
+  .mrow .del.sure{background:#b3261e;color:#fff;border-color:#b3261e}
+  .trow{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
+  .trow .tl{font-size:13px;color:var(--muted)}.trow b{font-size:22px}
+  .tsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+  .tsteps button{border:1px solid #cfcfcf;background:#fff;border-radius:10px;padding:10px 0;font-size:15px;font-weight:500;color:#111}
+  label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  .kinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .kinds button{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfcfcf;background:#fff;border-radius:10px;padding:8px 10px;font-size:15px;color:#111}
+  .kinds button.on{border:2px solid #000;font-weight:600;padding:7px 9px}
+  .sw2{width:14px;height:14px;border-radius:3px}
+  textarea{width:100%;min-height:80px;font-size:16px;padding:10px;border:1px solid #d6d6d6;border-radius:10px}
+  .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+  .srow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eee;font-size:16px}
+  .sumhead{display:flex;flex-direction:column;gap:2px;margin:4px 0 10px}.sumhead b{font-weight:600;font-size:18px}
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#fff;color:#000;font-weight:500;font-size:14px;padding:10px 16px;border-radius:22px;opacity:0;transition:.2s;z-index:30;white-space:nowrap}
+  .toast.on{opacity:1;transform:translate(-50%,0)}.toast.err{background:#b3261e;color:#fff}
+  .msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
 </style></head>
 <body>
-<video id="cam" playsinline muted autoplay></video>
-<div class="sbox" id="sbox"></div>
-<div class="top">Ganzes Kamera-Display in den Rahmen halten –<br>der Timecode wird darin automatisch gefunden</div>
-<div class="read" id="read"><span class="muted">Kamera wird gestartet …</span></div>
-<div class="bot"><button class="btn sec" id="cancel">Abbrechen</button><button class="btn hidden" id="retry">Neu starten</button></div>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<!-- Timecode-Scanner -->
+<div id="scan" class="hidden">
+  <video id="cam" playsinline muted autoplay></video>
+  <div class="sbox" id="sbox"></div>
+  <div class="stop">Ganzes Kamera-Display in den Rahmen halten –<br>der Timecode wird darin automatisch gefunden</div>
+  <div class="sread" id="sread"><span class="muted">Kamera wird gestartet …</span></div>
+  <div class="sbot"><button id="scanCancel">Abbrechen</button><button class="go hidden" id="scanRetry">Neu starten</button></div>
+</div>
+
+<!-- Aufnahme -->
+<div id="rec" class="hidden">
+  <div class="rtop"><b><span class="dot"></span><span id="rTitle"></span></b><span id="saveState">auf dem Handy gesichert</span></div>
+  <div class="tc tcbig" id="tcRec">--:--:--:--</div>
+  <div class="tcsub"><span id="dur">0:00</span> · <span id="mCount">0 Marker</span></div>
+  <div class="tx" id="txBox"></div>
+  <div class="grid" id="mkGrid"></div>
+  <div class="last" id="lastMark"></div>
+  <div class="rbot"><button id="undo">↶ Letzten löschen</button><button id="list">Marker</button><button id="end" class="end">Beenden</button></div>
+</div>
+
+<div id="msg" class="msg hidden"></div>
+<div id="sheet" class="sheet hidden"><div class="sheetbox" id="sheetBox"></div></div>
+<div id="toast" class="toast"></div>
+<form id="sendForm" method="POST" class="hidden"><input type="hidden" name="payload" id="payload"></form>
+
 <script>
 (function () {
   'use strict';
-  // Aufruf aus der Marker-App: ?fps=25&ret=<Link der Web-App>
-  // Ergebnis: zurück zu ret mit ?sync=<Ausgleich ms>&tc=<Timecode>&n=<Messungen>&at=<Zeitpunkt ms>
+  // Eigene Seite für alles, was Kamera oder Mikrofon braucht (Google sperrt beides in Apps-Script-Web-Apps):
+  //   ?mode=scan&fps=25&ret=<Web-App>   Timecode scannen -> zurück mit ?sync=…&tc=…&n=…&at=…
+  //   ?mode=rec&cfg=<Base64-JSON>        Dreh aufnehmen (Marker + Live-Transkript) -> per POST an die Web-App
+  // Während des Drehs liegt alles auf dem Handy (localStorage), beim Beenden wird es an die Web-App geschickt,
+  // die den Dreh in Google Drive speichert. Klappt das nicht (offline), bleibt er hier und wird erneut gesendet.
   var q = new URLSearchParams(location.search);
-  var FPS = +q.get('fps') || 25;
-  var RET = q.get('ret') || '';
-  if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/)?macros\/s\/[\w-]+\/(exec|dev)$/.test(RET) &&
-      !/^https:\/\/script\.google\.com\/a\/macros\/[^/]+\/s\/[\w-]+\/(exec|dev)$/.test(RET)) RET = '';
-  var NEED = 3, CAM_LATENCY_MS = 60;
   var $ = function (id) { return document.getElementById(id); };
-  function read(h) { $('read').innerHTML = h; }
+  var LS_REC = 'horlMarker.rec';
+  var COLORS = { Blue: '#3d7eff', Cyan: '#2ec4d6', Green: '#3cb44b', Yellow: '#f2c200', Red: '#e5383b', Pink: '#ff6fa8', Purple: '#8e44ad',
+    Fuchsia: '#c0399f', Rose: '#ff9aa2', Lavender: '#b39ddb', Sky: '#8fd3ff', Mint: '#98e2c6', Lemon: '#f7f48b', Sand: '#c2a878', Cocoa: '#7b5a43', Cream: '#f3e9d2' };
+  var DARK = { Blue: 1, Red: 1, Purple: 1, Fuchsia: 1, Cocoa: 1 };
+  var HOLD_MS = 450;
+  function okRet(u) { return /^https:\/\/script\.google\.com\/[\w.\/-]+\/(exec|dev)$/.test(String(u || '')) ? u : ''; }
   function pad(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nominal(f) { return Math.round(+f); }
   function secOfDay(ms) { var d = new Date(ms); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; }
-  function back(params) {
-    if (!RET) { read('<b>Kein Rückweg zur App.</b><br><span class="muted">Bitte die Marker-App neu öffnen.</span>'); return; }
-    location.replace(RET + (params ? '?' + params : ''));
+  function dayOf(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function tcOf(sec, fps) {
+    if (sec < 0) sec += 86400;
+    var n = nominal(fps), w = Math.floor(sec), f = Math.floor((sec - w) * n); if (f >= n) f = n - 1;
+    var sep = (+fps === 29.97 || +fps === 59.94) ? ';' : ':';
+    return pad(Math.floor(w / 3600) % 24) + ':' + pad(Math.floor(w / 60) % 60) + ':' + pad(w % 60) + sep + pad(f);
   }
-  $('cancel').addEventListener('click', function () { stop(); back(''); });
-  $('retry').addEventListener('click', function () { location.reload(); });
-
-  var run = true, stream = null, worker = null, readings = [], started = Date.now(), n = 0;
-  function stop() { run = false; try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
-  function fail() { $('sbox').classList.add('bad'); $('retry').classList.remove('hidden'); }
-
-  async function start() {
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function ls(k, v) {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false,
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-      var v = $('cam'); v.srcObject = stream; await v.play();
-      read('<span class="muted">Texterkennung wird geladen …</span>');
-      worker = await Tesseract.createWorker('eng');
-      await worker.setParameters({ tessedit_char_whitelist: '0123456789:;.', tessedit_pageseg_mode: '11' });
-      read('<span class="muted">Suche Timecode …</span>');
-      started = Date.now();
-      while (run) await once();
-    } catch (e) {
-      var denied = e && e.name === 'NotAllowedError';
-      read('<b>' + (denied ? 'Kein Zugriff auf die Kamera.' : 'Scanner konnte nicht starten.') + '</b><br><span class="muted">' +
-        (denied ? 'Beim Neustart die Kamera erlauben. Sonst: Einstellungen › Apps › Safari › Kamera › Fragen.' :
-          'Internetverbindung prüfen und neu starten.') + '</span>');
-      fail();
+      if (v === undefined) { var x = localStorage.getItem(k); return x ? JSON.parse(x) : null; }
+      if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v));
+    } catch (e) { return null; }
+  }
+  var toastT;
+  function toast(m, err) { var t = $('toast'); t.textContent = m; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, 2200); }
+  function msg(html) { $('msg').innerHTML = html; $('msg').classList.remove('hidden'); }
+  function openSheet(h) { $('sheetBox').innerHTML = h; $('sheet').classList.remove('hidden'); }
+  function closeSheet() { $('sheet').classList.add('hidden'); }
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet') || e.target.closest('[data-close]')) closeSheet(); });
+
+  var mode = q.get('mode') || (q.get('cfg') ? 'rec' : 'scan');
+  if (mode === 'rec' || mode === 'resend') initRec(); else initScan();
+
+  // ================================================================ Timecode-Scanner
+  function initScan() {
+    var FPS = +q.get('fps') || 25, RET = okRet(q.get('ret')), NEED = 3, CAM_LATENCY_MS = 60;
+    var run = true, stream = null, worker = null, readings = [], started = Date.now(), n = 0;
+    $('scan').classList.remove('hidden');
+    function sread(h) { $('sread').innerHTML = h; }
+    function back(params) {
+      if (!RET) { sread('<b>Kein Rückweg zur App.</b><br><span class="muted">Bitte die Marker-App neu öffnen.</span>'); return; }
+      location.replace(RET + (params ? '?' + params : ''));
+    }
+    function stop() { run = false; try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+    function fail() { $('sbox').classList.add('bad'); $('scanRetry').classList.remove('hidden'); }
+    $('scanCancel').addEventListener('click', function () { stop(); back(''); });
+    $('scanRetry').addEventListener('click', function () { location.reload(); });
+    function loadTess() {
+      return new Promise(function (ok, no) {
+        if (window.Tesseract) return ok();
+        var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = ok; s.onerror = no; document.head.appendChild(s);
+      });
+    }
+    (async function () {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        var v = $('cam'); v.srcObject = stream; await v.play();
+        sread('<span class="muted">Texterkennung wird geladen …</span>');
+        await loadTess();
+        worker = await Tesseract.createWorker('eng');
+        await worker.setParameters({ tessedit_char_whitelist: '0123456789:;.', tessedit_pageseg_mode: '11' });
+        sread('<span class="muted">Suche Timecode …</span>');
+        started = Date.now();
+        while (run) await once();
+      } catch (e) {
+        var denied = e && e.name === 'NotAllowedError';
+        sread('<b>' + (denied ? 'Kein Zugriff auf die Kamera.' : 'Scanner konnte nicht starten.') + '</b><br><span class="muted">' +
+          (denied ? 'Neu starten und die Kamera erlauben. Sonst: Einstellungen › Apps › Safari › Kamera › Fragen.' : 'Internetverbindung prüfen und neu starten.') + '</span>');
+        fail();
+      }
+    })();
+    function grab() {
+      var v = $('cam');
+      return new Promise(function (ok) {
+        function take(t) {
+          var box = $('sbox').getBoundingClientRect(), r = v.getBoundingClientRect();
+          var vw = v.videoWidth, vh = v.videoHeight, k = Math.max(r.width / vw, r.height / vh);
+          var ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2;
+          var sx = (box.left - r.left - ox) / k, sy = (box.top - r.top - oy) / k, sw = box.width / k, sh = box.height / k;
+          var k2 = Math.min(2, 2200 / sw), W = Math.max(1, Math.round(sw * k2)), H = Math.max(1, Math.round(sh * k2)), p = 16;
+          var c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p;
+          var g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(v, sx, sy, sw, sh, p, p, W, H);
+          prep(g, c.width, c.height, (++n) % 3 === 0 ? 'gray' : 'mask');
+          ok({ t: t, c: c });
+        }
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function (now, meta) {
+          take(meta && meta.captureTime ? performance.timeOrigin + meta.captureTime : performance.timeOrigin + now - CAM_LATENCY_MS);
+        });
+        else take(Date.now() - CAM_LATENCY_MS);
+      });
+    }
+    function prep(g, w, h, md) {
+      var img = g.getImageData(0, 0, w, h), d = img.data, N = w * h, hist = new Array(256).fill(0), i, y, gray = new Uint8Array(N);
+      for (i = 0; i < N; i++) { y = (d[4 * i] * 299 + d[4 * i + 1] * 587 + d[4 * i + 2] * 114) / 1000 | 0; gray[i] = y; hist[y]++; }
+      var acc = 0, p97 = 255;
+      for (y = 0; y < 256; y++) { acc += hist[y]; if (acc >= N * 0.97) { p97 = y; break; } }
+      var thr = Math.max(185, p97 - 25);
+      for (i = 0; i < N; i++) { var val = md === 'gray' ? gray[i] : (gray[i] >= thr ? 0 : 255); d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = val; d[4 * i + 3] = 255; }
+      g.putImageData(img, 0, 0);
+    }
+    function parseTc(text) {
+      var f = nominal(FPS), m = String(text).match(/(\d{1,2})\s*[:;.]\s*(\d{2})\s*[:;.]\s*(\d{2})\s*[:;.]\s*(\d{2})/);
+      if (!m) return null;
+      var h = +m[1], mi = +m[2], s = +m[3], fr = +m[4];
+      if (h > 23 || mi > 59 || s > 59) return null;
+      if (fr >= f) return { badFps: true };
+      return { sec: h * 3600 + mi * 60 + s + fr / f, txt: pad(h) + ':' + pad(mi) + ':' + pad(s) + ':' + pad(fr) };
+    }
+    async function once() {
+      var fr = await grab(); if (!run) return;
+      var res = await worker.recognize(fr.c); if (!run) return;
+      var tc = parseTc(res.data.text), waited = (Date.now() - started) / 1000;
+      if (waited > 30) fail();
+      if (!tc || tc.badFps) {
+        sread('<span class="muted">' + (tc && tc.badFps ? 'Frames passen nicht zur Bildrate ' + String(FPS).replace('.', ',') +
+          ' – Bildrate in den Einstellungen der App prüfen.' : waited > 15 ? 'Noch kein Timecode erkannt. Display ganz in den Rahmen, ruhig halten, ' +
+          'Spiegelung vermeiden. An der Kamera DISP drücken, bis der Timecode angezeigt wird.' : 'Suche Timecode …') + '</span>');
+        return;
+      }
+      var off = tc.sec - secOfDay(fr.t);
+      if (off > 43200) off -= 86400; if (off < -43200) off += 86400;
+      readings.push(off);
+      var rs = readings.slice(-8), sorted = rs.slice().sort(function (a, b) { return a - b; });
+      var med = sorted[Math.floor(sorted.length / 2)], tol = 2 / nominal(FPS);
+      var close = rs.filter(function (o) { return Math.abs(o - med) <= tol; });
+      sread('<div class="tc">' + tc.txt + '</div><span class="muted">Erkannt · ' + Math.min(close.length, NEED) + ' von ' + NEED + ' Messungen</span>');
+      if (close.length >= NEED) {
+        var avg = close.reduce(function (a, o) { return a + o; }, 0) / close.length;
+        stop(); $('sbox').classList.add('ok');
+        sread('<div class="tc">✓ ' + tc.txt + '</div><span class="muted">Timecode übernommen – zurück zur App …</span>');
+        setTimeout(function () {
+          back('sync=' + Math.round(avg * 1000) + '&tc=' + encodeURIComponent(tc.txt) + '&n=' + close.length + '&at=' + Date.now());
+        }, 600);
+      }
     }
   }
 
-  function grab() {
-    var v = $('cam');
-    return new Promise(function (ok) {
-      function take(t) {
-        var box = $('sbox').getBoundingClientRect(), r = v.getBoundingClientRect();
-        var vw = v.videoWidth, vh = v.videoHeight, k = Math.max(r.width / vw, r.height / vh);
-        var ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2;
-        var sx = (box.left - r.left - ox) / k, sy = (box.top - r.top - oy) / k, sw = box.width / k, sh = box.height / k;
-        var k2 = Math.min(2, 2200 / sw), W = Math.max(1, Math.round(sw * k2)), H = Math.max(1, Math.round(sh * k2)), p = 16;
-        var c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p;
-        var g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
-        g.drawImage(v, sx, sy, sw, sh, p, p, W, H);
-        prep(g, c.width, c.height, (++n) % 3 === 0 ? 'gray' : 'mask');
-        ok({ t: t, c: c });
-      }
-      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function (now, meta) {
-        take(meta && meta.captureTime ? performance.timeOrigin + meta.captureTime : performance.timeOrigin + now - CAM_LATENCY_MS);
-      });
-      else take(Date.now() - CAM_LATENCY_MS);
-    });
-  }
-  function prep(g, w, h, mode) {   // mask: helle Display-Schrift -> schwarz auf weiß; gray: Graustufen
-    var img = g.getImageData(0, 0, w, h), d = img.data, N = w * h, hist = new Array(256).fill(0), i, y, gray = new Uint8Array(N);
-    for (i = 0; i < N; i++) { y = (d[4 * i] * 299 + d[4 * i + 1] * 587 + d[4 * i + 2] * 114) / 1000 | 0; gray[i] = y; hist[y]++; }
-    var acc = 0, p97 = 255;
-    for (y = 0; y < 256; y++) { acc += hist[y]; if (acc >= N * 0.97) { p97 = y; break; } }
-    var thr = Math.max(185, p97 - 25);
-    for (i = 0; i < N; i++) { var val = mode === 'gray' ? gray[i] : (gray[i] >= thr ? 0 : 255); d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = val; d[4 * i + 3] = 255; }
-    g.putImageData(img, 0, 0);
-  }
-  function parseTc(text) {
-    var f = nominal(FPS), m = String(text).match(/(\d{1,2})\s*[:;.]\s*(\d{2})\s*[:;.]\s*(\d{2})\s*[:;.]\s*(\d{2})/);
-    if (!m) return null;
-    var h = +m[1], mi = +m[2], s = +m[3], fr = +m[4];
-    if (h > 23 || mi > 59 || s > 59) return null;
-    if (fr >= f) return { badFps: true };
-    return { sec: h * 3600 + mi * 60 + s + fr / f, txt: pad(h) + ':' + pad(mi) + ':' + pad(s) + ':' + pad(fr) };
-  }
-  async function once() {
-    var fr = await grab(); if (!run) return;
-    var res = await worker.recognize(fr.c); if (!run) return;
-    var tc = parseTc(res.data.text), waited = (Date.now() - started) / 1000;
-    if (waited > 30) fail();
-    if (!tc || tc.badFps) {
-      read('<span class="muted">' + (tc && tc.badFps ? 'Frames passen nicht zur Bildrate ' + String(FPS).replace('.', ',') +
-        ' – Bildrate in den Einstellungen der App prüfen.' : waited > 15 ? 'Noch kein Timecode erkannt. Display ganz in den Rahmen, ruhig halten, ' +
-        'Spiegelung vermeiden. An der Kamera DISP drücken, bis der Timecode angezeigt wird.' : 'Suche Timecode …') + '</span>');
+  // ================================================================ Aufnahme (Marker + Live-Transkript)
+  function initRec() {
+    var R = null;                         // { cfg, startedAt, startSec, marks, transcript, endedAt, sentAt }
+    var cfg = null;
+    try { if (q.get('cfg')) cfg = JSON.parse(decodeURIComponent(escape(atob(q.get('cfg').replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { cfg = null; }
+    var old = ls(LS_REC);
+    if (mode === 'resend') {
+      var last = ls('horlMarker.lastSent');
+      if (!last) { msg('<b>Kein Dreh zum Senden gefunden.</b>'); return; }
+      R = last; R.sentAt = null; return showSend('Dreh erneut in Google Drive speichern?');
+    }
+    if (old && cfg && old.cfg.key === cfg.key && old.sentAt && old.startedAt) {
+      msg('<b>Dieser Dreh ist schon gespeichert.</b><a class="btn sec" href="' + esc(okRet(cfg.ret)) + '">Zur App</a>'); return;
+    }
+    if (old && !old.sentAt && (!cfg || old.cfg.key !== cfg.key)) {   // ungesendeter Dreh liegt noch auf dem Handy
+      if (old.endedAt) { R = old; return showSend('Ein beendeter Dreh wurde noch nicht gespeichert. Jetzt senden?'); }
+      if (!cfg) { R = old; return startRec(); }
+      openSheet('<h3>Nicht beendeter Dreh</h3><p>»' + esc(old.cfg.title) + '« mit ' + old.marks.length + ' Markern ist noch offen.</p>' +
+        '<div class="btns"><button class="btn sec" id="oNew">Verwerfen, neuen starten</button><button class="btn" id="oGo">Weiter aufnehmen</button></div>');
+      $('oGo').addEventListener('click', function () { closeSheet(); R = old; startRec(); });
+      $('oNew').addEventListener('click', function () { closeSheet(); fresh(); });
       return;
     }
-    var off = tc.sec - secOfDay(fr.t);
-    if (off > 43200) off -= 86400; if (off < -43200) off += 86400;
-    readings.push({ off: off });
-    var rs = readings.slice(-8), offs = rs.map(function (r) { return r.off; }).sort(function (a, b) { return a - b; });
-    var med = offs[Math.floor(offs.length / 2)], tol = 2 / nominal(FPS);
-    var close = rs.filter(function (r) { return Math.abs(r.off - med) <= tol; });
-    read('<div class="tc">' + tc.txt + '</div><span class="muted">Erkannt · ' + Math.min(close.length, NEED) + ' von ' + NEED + ' Messungen</span>');
-    if (close.length >= NEED) {
-      var avg = close.reduce(function (a, r) { return a + r.off; }, 0) / close.length;
-      run = false; stop();
-      $('sbox').classList.add('ok');
-      read('<div class="tc">✓ ' + tc.txt + '</div><span class="muted">Timecode übernommen – zurück zur App …</span>');
-      setTimeout(function () {
-        back('sync=' + Math.round(avg * 1000) + '&tc=' + encodeURIComponent(tc.txt) + '&n=' + close.length + '&at=' + Date.now());
-      }, 600);
+    if (old && cfg && old.cfg.key === cfg.key && !old.sentAt) { R = old; return old.endedAt ? showSend('Dreh beendet, aber noch nicht gespeichert.') : startRec(); }
+    if (!cfg) { msg('<b>Kein Dreh geöffnet.</b><span class="muted">Bitte in der Marker-App einen Dreh starten.</span>'); return; }
+    fresh();
+    function fresh() {
+      R = { cfg: cfg, startedAt: new Date().toISOString(), startSec: secOfDay(nowMs()), date: dayOf(nowMs()), marks: [], transcript: [], endedAt: null, sentAt: null };
+      ls(LS_REC, R); startRec();
+    }
+    function nowMs() { return Date.now() + (+(cfg || R.cfg).offsetMs || 0); }
+
+    var C, tick, wake;
+    function startRec() {
+      C = R.cfg; cfg = C;
+      $('rec').classList.remove('hidden');
+      $('rTitle').textContent = (C.project && C.project !== C.title ? C.project + ' · ' : '') + C.title;
+      renderGrid(); renderTx(); counts();
+      tick = setInterval(function () {
+        var sec = secOfDay(nowMs());
+        $('tcRec').textContent = tcOf(sec, C.fps);
+        var d = Math.round(sec - R.startSec); if (d < 0) d += 86400;
+        $('dur').textContent = (d >= 3600 ? Math.floor(d / 3600) + ':' + pad(Math.floor(d / 60) % 60) : Math.floor(d / 60)) + ':' + pad(d % 60);
+      }, 40);
+      awake(); startSR();
+    }
+    function save() { ls(LS_REC, R); }
+    function awake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {}); } catch (e) {} }
+    document.addEventListener('visibilitychange', function () { if (!R || R.endedAt) return; if (document.hidden) save(); else { awake(); startSR(); } });
+
+    function renderGrid() {
+      var g = $('mkGrid');
+      g.className = 'grid' + (C.buttons.length > 4 ? ' many' : '');
+      g.innerHTML = C.buttons.map(function (b, i) {
+        return '<button class="mk' + (DARK[b.color] ? ' dark' : '') + '" data-i="' + i + '" style="background:' + (COLORS[b.color] || '#3d7eff') + '">' + esc(b.name) + '<span class="hl"></span></button>';
+      }).join('');
+      g.querySelectorAll('.mk').forEach(bind);
+    }
+    function bind(el) {
+      var down = null, timer = null;
+      el.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); if (down) return;
+        down = { sec: secOfDay(nowMs()), t: Date.now() };
+        timer = setTimeout(function () { el.classList.add('hold'); el.querySelector('.hl').textContent = 'Bereich läuft … loslassen'; }, HOLD_MS);
+      });
+      function fin(cancel) {
+        if (!down) return; clearTimeout(timer);
+        var held = Date.now() - down.t, end = secOfDay(nowMs()), btn = C.buttons[+el.getAttribute('data-i')];
+        el.classList.remove('hold'); el.querySelector('.hl').textContent = '';
+        if (!cancel || held >= HOLD_MS) {
+          if (held >= HOLD_MS) addMark(btn, down.sec, end, 'bereich'); else addMark(btn, end - C.lookback, end, 'tipp');
+          el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+          try { if (navigator.vibrate) navigator.vibrate(25); } catch (x) {}
+        }
+        down = null;
+      }
+      el.addEventListener('pointerup', function () { fin(false); });
+      el.addEventListener('pointercancel', function () { fin(true); });
+      el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    function addMark(btn, a, b, kind) {
+      var m = { id: uid(), date: dayOf(nowMs()), name: btn.name, color: btn.color, a: +a.toFixed(3), b: +b.toFixed(3), kind: kind,
+                tcIn: tcOf(a, C.fps), tcOut: tcOf(b, C.fps), note: '', quote: '' };
+      R.marks.push(m); m.quote = quoteFor(m);
+      $('lastMark').textContent = '✓ ' + m.name + ' · ' + m.tcOut + (kind === 'bereich' ? ' (Bereich ab ' + m.tcIn + ')' : '');
+      counts(); save();
+    }
+    function counts() { $('mCount').textContent = R.marks.length + ' Marker'; }
+    $('undo').addEventListener('click', function () {
+      if (!R.marks.length) { toast('Noch kein Marker'); return; }
+      var m = R.marks[R.marks.length - 1];
+      openSheet('<h3>Letzten Marker löschen?</h3><p>' + esc(m.name + ' · ' + m.tcOut) + '</p><div class="btns"><button class="btn sec" data-close="1">Abbrechen</button><button class="btn" id="uOk">Löschen</button></div>');
+      $('uOk').addEventListener('click', function () { R.marks.pop(); counts(); save(); closeSheet(); $('lastMark').textContent = 'Gelöscht: ' + m.name + ' · ' + m.tcOut; });
+    });
+    $('list').addEventListener('click', showMarks);
+    $('end').addEventListener('click', summary);
+
+    // ---- Live-Transkript
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var rec = null, srOn = false, interim = '', uttStart = null, txNote = '';
+    function startSR() {
+      if (!C.transcribe || !SR || srOn || R.endedAt) { renderTx(); return; }
+      try {
+        rec = new SR(); rec.lang = C.lang || 'de-DE'; rec.continuous = true; rec.interimResults = true;
+        rec.onresult = function (e) {
+          var now = secOfDay(nowMs()), live = '';
+          for (var i = e.resultIndex; i < e.results.length; i++) {
+            var r = e.results[i], text = r[0].transcript.trim(); if (!text) continue;
+            if (uttStart === null) uttStart = now - 1.5;
+            if (r.isFinal) { R.transcript.push({ date: dayOf(nowMs()), a: +uttStart.toFixed(2), b: +now.toFixed(2), text: text }); uttStart = null; refresh(now); }
+            else live += (live ? ' ' : '') + text;
+          }
+          interim = live; txNote = ''; renderTx();
+        };
+        rec.onerror = function (e) {
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { C.transcribe = false; txNote = ''; toast('Mikrofon nicht erlaubt – Transkript aus', true); }
+          else if (e.error === 'network') txNote = 'Transkript pausiert – kein Netz. Marker funktionieren weiter.';
+          else if (e.error === 'audio-capture') txNote = 'Kein Mikrofon gefunden – Transkript pausiert.';
+          renderTx();
+        };
+        rec.onend = function () {
+          srOn = false;
+          if (interim && uttStart !== null) { var now = secOfDay(nowMs()); R.transcript.push({ date: dayOf(nowMs()), a: +uttStart.toFixed(2), b: +now.toFixed(2), text: interim }); refresh(now); }
+          interim = ''; uttStart = null;
+          if (C.transcribe && !R.endedAt && !document.hidden) setTimeout(startSR, 250);
+        };
+        rec.start(); srOn = true;
+      } catch (e) { srOn = false; }
+      renderTx();
+    }
+    function stopSR() { var r = rec; rec = null; srOn = false; if (r) { r.onend = null; try { r.stop(); } catch (e) {} } }
+    function renderTx() {
+      var box = $('txBox');
+      if (!C.transcribe || !SR) { box.className = 'tx off'; box.textContent = SR ? 'Transkript aus' : 'Live-Transkript ist in diesem Browser nicht verfügbar'; return; }
+      box.className = 'tx';
+      var lines = R.transcript.slice(-8);
+      box.innerHTML = lines.map(function (t, k) { return '<div' + (k < lines.length - 1 || interim ? ' class="old"' : '') + '>' + esc(t.text) + '</div>'; }).join('') +
+        (interim ? '<div><i>' + esc(interim) + '</i></div>' : '') + (!lines.length && !interim ? '<div><i>Hört zu …</i></div>' : '') +
+        (txNote ? '<div style="color:#ffb74d;font-size:14px">' + esc(txNote) + '</div>' : '');
+    }
+    function quoteFor(m) {
+      var md = m.date || R.date;
+      var parts = R.transcript.filter(function (t) { return t.date === md && t.b >= m.a - 0.5 && t.a <= m.b + 0.5; }).map(function (t) { return t.text; });
+      if (!parts.length && interim && Math.abs(secOfDay(nowMs()) - m.b) < 3) parts.push(interim);
+      var s = parts.join(' '); return s.length > 400 ? '… ' + s.slice(-400) : s;
+    }
+    function refresh(now) { R.marks.forEach(function (m) { if (!m.quoteEdited && now - m.b < 20) m.quote = quoteFor(m); }); save(); }
+
+    // ---- Markerliste und Bearbeiten
+    function showMarks() {
+      var rows = R.marks.slice().reverse().map(function (m) {
+        return '<div class="mrow"><div class="chip" style="background:' + (COLORS[m.color] || '#3d7eff') + '"></div><div style="flex:1;min-width:0">' +
+          '<div class="m1 tc">' + esc(m.tcIn) + ' – ' + esc(m.tcOut) + '</div><div class="m2">' + esc(m.name) + '</div>' +
+          (m.quote ? '<div class="q">„' + esc(m.quote) + '“</div>' : '') + (m.note ? '<div class="n">' + esc(m.note) + '</div>' : '') +
+          '</div><div class="mbtns"><button class="ed" data-id="' + m.id + '">Bearbeiten</button><button class="del" data-del="' + m.id + '">Löschen</button></div></div>';
+      }).join('');
+      openSheet('<h3>' + esc(C.title) + ' · ' + R.marks.length + ' Marker</h3>' + (rows || '<p class="muted">Noch keine Marker.</p>') +
+        (C.fileId ? '<p class="muted">Ältere Marker dieses Drehs bearbeitest du in der App unter »Ansehen«.</p>' : '') +
+        '<div class="btns"><button class="btn" data-close="1">Schließen</button></div>');
+      $('sheetBox').querySelectorAll('.ed').forEach(function (b) { b.addEventListener('click', function () { edit(b.getAttribute('data-id')); }); });
+      $('sheetBox').querySelectorAll('.del').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Sicher?'; setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Löschen'; }, 3000); return; }
+          var id = b.getAttribute('data-del'); R.marks = R.marks.filter(function (x) { return x.id !== id; }); counts(); save(); showMarks(); toast('Marker gelöscht');
+        });
+      });
+    }
+    function edit(id) {
+      var m = R.marks.filter(function (x) { return x.id === id; })[0]; if (!m) return;
+      var a = m.a, b = m.b, STEPS = [-10, -5, 5, 10], pick = { name: m.name, color: m.color }, touched = false;
+      function row(k) {
+        return '<div class="trow"><span class="tl">' + (k === 'a' ? 'Anfang' : 'Ende') + '</span><b class="tc" id="t_' + k + '"></b></div><div class="tsteps">' +
+          STEPS.map(function (d) { return '<button type="button" data-k="' + k + '" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + ' s</button>'; }).join('') + '</div>';
+      }
+      var kinds = C.buttons.slice();
+      if (!kinds.some(function (k) { return k.name === m.name && k.color === m.color; })) kinds.push({ name: m.name, color: m.color });
+      openSheet('<h3>Marker bearbeiten</h3>' + row('a') + row('b') +
+        '<label class="f">Art des Markers</label><div class="kinds">' + kinds.map(function (k, i) {
+          return '<button type="button" data-kind="' + i + '"' + (k.name === m.name && k.color === m.color ? ' class="on"' : '') + '><span class="sw2" style="background:' + (COLORS[k.color] || '#3d7eff') + '"></span>' + esc(k.name) + '</button>';
+        }).join('') + '</div><label class="f">Notiz</label><textarea id="noteIn">' + esc(m.note) + '</textarea>' +
+        '<label class="f">Zitat</label><textarea id="quoteIn">' + esc(m.quote) + '</textarea>' +
+        '<div class="btns"><button class="btn red" id="delM">Löschen</button><span style="flex:1"></span><button class="btn sec" data-close="1">Abbrechen</button><button class="btn" id="okM">OK</button></div>');
+      function show() {
+        $('t_a').textContent = tcOf(a, C.fps); $('t_b').textContent = tcOf(b, C.fps);
+        if (!m.quoteEdited && !touched) $('quoteIn').value = quoteFor({ a: a, b: b, date: m.date });
+      }
+      $('quoteIn').addEventListener('input', function () { touched = true; });
+      $('sheetBox').querySelectorAll('[data-kind]').forEach(function (btn) {
+        btn.addEventListener('click', function () { pick = kinds[+btn.getAttribute('data-kind')]; $('sheetBox').querySelectorAll('[data-kind]').forEach(function (x) { x.classList.toggle('on', x === btn); }); });
+      });
+      $('sheetBox').querySelectorAll('.tsteps button').forEach(function (btn) {
+        btn.addEventListener('click', function () { var d = +btn.getAttribute('data-d'); if (btn.getAttribute('data-k') === 'a') a = Math.min(a + d, b - 1); else b = Math.max(b + d, a + 1); show(); });
+      });
+      show();
+      $('okM').addEventListener('click', function () {
+        m.a = +a.toFixed(3); m.b = +b.toFixed(3); m.name = pick.name; m.color = pick.color; m.tcIn = tcOf(m.a, C.fps); m.tcOut = tcOf(m.b, C.fps);
+        m.note = $('noteIn').value.trim(); var qv = $('quoteIn').value.trim();
+        if (touched) { m.quote = qv; m.quoteEdited = true; } else if (!m.quoteEdited) m.quote = qv;
+        save(); showMarks();
+      });
+      $('delM').addEventListener('click', function () { R.marks = R.marks.filter(function (x) { return x.id !== id; }); counts(); save(); showMarks(); });
+    }
+
+    // ---- Beenden und an die App schicken
+    function summary() {
+      var cnt = {};
+      R.marks.forEach(function (m) { var k = m.name + '|' + m.color; cnt[k] = (cnt[k] || 0) + 1; });
+      var rows = Object.keys(cnt).map(function (k) { var p = k.split('|');
+        return '<div class="srow"><span class="chip" style="height:22px;flex:0 0 22px;background:' + (COLORS[p[1]] || '#3d7eff') + '"></span><span style="flex:1">' + esc(p[0]) + '</span><b>' + cnt[k] + '</b></div>'; }).join('');
+      openSheet('<h3>Dreh beenden?</h3><div class="sumhead"><b>' + esc(C.project && C.project !== C.title ? C.project + ' · ' + C.title : C.title) + '</b>' +
+        '<span class="muted">' + $('dur').textContent + ' · ' + R.marks.length + ' Marker' + (C.transcribe ? ' · ' + R.transcript.length + ' Sätze im Transkript' : '') + '</span></div>' +
+        (rows || '<p class="muted">Noch keine Marker gesetzt.</p>') +
+        '<p class="muted" style="margin-top:12px">Wird in Google Drive gespeichert. Später in der App unter »Ansehen« fortsetzbar.</p>' +
+        '<div class="btns"><button class="btn sec" data-close="1">Fortsetzen</button><button class="btn" id="endOk">Beenden &amp; speichern</button></div>');
+      $('endOk').addEventListener('click', function () {
+        closeSheet(); stopSR(); clearInterval(tick); try { if (wake) wake.release(); } catch (e) {}
+        R.endedAt = new Date().toISOString(); R.endSec = secOfDay(nowMs());
+        R.marks.forEach(function (m) { if (!m.quoteEdited) m.quote = quoteFor(m); });
+        save(); send();
+      });
+    }
+    function showSend(text) {
+      C = R.cfg; cfg = C;
+      msg('<b>' + esc(text) + '</b><span class="muted">»' + esc(C.title) + '« · ' + R.marks.length + ' Marker</span>' +
+        '<button class="btn sec" id="sendNow" style="margin-top:8px">Jetzt speichern</button><button class="btn" id="dropNow" style="background:transparent;color:#bbb">Verwerfen</button>');
+      $('sendNow').addEventListener('click', send);
+      $('dropNow').addEventListener('click', function () {
+        if (!$('dropNow').dataset.sure) { $('dropNow').dataset.sure = '1'; $('dropNow').textContent = 'Wirklich verwerfen? Nochmal tippen'; return; }
+        ls(LS_REC, null); location.replace(okRet(C.ret) || location.pathname);
+      });
+    }
+    function send() {
+      var ret = okRet(C.ret);
+      if (!ret) { showSend('Kein Rückweg zur App – Dreh bleibt auf dem Handy.'); return; }
+      if (!navigator.onLine) { showSend('Kein Internet. Der Dreh ist auf dem Handy gesichert.'); return; }
+      $('rec').classList.add('hidden');
+      msg('<b>Wird gespeichert …</b><span class="muted">Einen Moment, gleich geht es in der App weiter.</span>');
+      R.sentAt = new Date().toISOString(); save();
+      ls('horlMarker.lastSent', R);                        // Sicherungskopie, falls beim Speichern etwas schiefging
+      $('payload').value = JSON.stringify({ v: 1, cfg: C, session: { startedAt: R.startedAt, date: R.date, startSec: R.startSec, endedAt: R.endedAt,
+        marks: R.marks, transcript: R.transcript } });
+      $('sendForm').action = ret; $('sendForm').submit();
     }
   }
-  start();
 })();
 </script>
 </body></html>
